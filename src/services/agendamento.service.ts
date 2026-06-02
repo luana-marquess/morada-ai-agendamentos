@@ -70,32 +70,66 @@ export function gerarSugestoes(
   turnoOriginal: "manha" | "tarde"
 ): string[] {
   const sugestoes: string[] = [];
+  const limiteFim = diaBase.set({ hour: HORA_FIM_DIA, minute: 0, second: 0, millisecond: 0 });
+  const limiteInicio = diaBase.set({ hour: HORA_INICIO_DIA, minute: 0, second: 0, millisecond: 0 });
 
-  const turnoManha = { inicio: HORA_INICIO_DIA, fim: 13 };
-  const turnoTarde = { inicio: 13, fim: HORA_FIM_DIA };
+  // Normaliza o cursor para o slot de 30min mais próximo a partir do horário pedido
+  const minutoNormalizado = diaBase.minute < 30 ? 0 : 30;
+  let cursorTurno = diaBase.set({ minute: minutoNormalizado, second: 0, millisecond: 0 });
 
-  const turnoPrincipal = turnoOriginal === "manha" ? turnoManha : turnoTarde;
-  const turnoSecundario = turnoOriginal === "manha" ? turnoTarde : turnoManha;
+  // Garante que o cursor não saia do início do dia
+  if (cursorTurno < limiteInicio) cursorTurno = limiteInicio;
 
-  const candidatos: DateTime[] = [];
+  // Fim do turno atual
+  const fimTurnoAtual = turnoOriginal === "manha"
+    ? diaBase.set({ hour: 13, minute: 0, second: 0, millisecond: 0 })
+    : limiteFim;
 
-  for (const turno of [turnoPrincipal, turnoSecundario]) {
-    let cursor = diaBase.set({ hour: turno.inicio, minute: 0, second: 0, millisecond: 0 });
-    const fimTurno = diaBase.set({ hour: turno.fim, minute: 0, second: 0, millisecond: 0 });
-    while (cursor < fimTurno) {
-      candidatos.push(cursor);
+  // 1ª passagem: a partir do horário pedido até o fim do turno
+  let cursor = cursorTurno;
+  while (cursor < fimTurnoAtual && sugestoes.length < 3) {
+    const fim = cursor.plus({ minutes: duracaoMinutos });
+    if (fim <= limiteFim) {
+      const { conflito } = verificarConflito(corretorId, cursor, fim, imovelId);
+      if (!conflito) sugestoes.push(cursor.toISO()!);
+    }
+    cursor = cursor.plus({ minutes: 30 });
+  }
+
+  // 2ª passagem: início do turno até o horário pedido (slots anteriores do mesmo turno)
+  if (sugestoes.length < 3) {
+    const inicioTurno = turnoOriginal === "manha"
+      ? limiteInicio
+      : diaBase.set({ hour: 13, minute: 0, second: 0, millisecond: 0 });
+
+    cursor = inicioTurno;
+    while (cursor < cursorTurno && sugestoes.length < 3) {
+      const fim = cursor.plus({ minutes: duracaoMinutos });
+      if (fim <= limiteFim) {
+        const { conflito } = verificarConflito(corretorId, cursor, fim, imovelId);
+        if (!conflito) sugestoes.push(cursor.toISO()!);
+      }
       cursor = cursor.plus({ minutes: 30 });
     }
   }
 
-  for (const candidato of candidatos) {
-    if (sugestoes.length >= 3) break;
-    const fim = candidato.plus({ minutes: duracaoMinutos });
-    const limiteFim = diaBase.set({ hour: HORA_FIM_DIA, minute: 0, second: 0, millisecond: 0 });
-    if (fim > limiteFim) continue;
-    const { conflito } = verificarConflito(corretorId, candidato, fim, imovelId);
-    if (!conflito) {
-      sugestoes.push(candidato.toISO()!);
+  // 3ª passagem: turno oposto se ainda precisar de sugestões
+  if (sugestoes.length < 3) {
+    const inicioTurnoOposto = turnoOriginal === "manha"
+      ? diaBase.set({ hour: 13, minute: 0, second: 0, millisecond: 0 })
+      : limiteInicio;
+    const fimTurnoOposto = turnoOriginal === "manha"
+      ? limiteFim
+      : diaBase.set({ hour: 13, minute: 0, second: 0, millisecond: 0 });
+
+    cursor = inicioTurnoOposto;
+    while (cursor < fimTurnoOposto && sugestoes.length < 3) {
+      const fim = cursor.plus({ minutes: duracaoMinutos });
+      if (fim <= limiteFim) {
+        const { conflito } = verificarConflito(corretorId, cursor, fim, imovelId);
+        if (!conflito) sugestoes.push(cursor.toISO()!);
+      }
+      cursor = cursor.plus({ minutes: 30 });
     }
   }
 
