@@ -1,65 +1,50 @@
-# 🏠 Morada.ai — API de Agenda de Visitas Inteligente
+# Morada.ai - API de Agenda de Visitas Inteligente
 
 API RESTful para agendamento de visitas a imóveis, integrada à assistente virtual MIA.
-Desenvolvida como parte do **Desafio Técnico — Suporte N2** da Morada.ai.
+Desafio Técnico — Suporte N2.
 
----
 
-## 🚀 Como rodar localmente
+## Como rodar localmente
 
-### Pré-requisitos
-- Node.js v18+ (LTS recomendado)
-- npm (já vem com o Node.js)
+Pré-requisitos: Node.js v18+
 
-### Instalação e execução
-
-\`\`\`bash
 git clone https://github.com/luana-marquess/morada-ai-agendamentos.git
 cd morada-ai-agendamentos
 npm install
 npm run dev
-\`\`\`
 
-A API estará disponível em: http://localhost:3000
+API disponível em http://localhost:3000
 
----
 
-## 🧪 Executando os testes
+## Testes
 
-\`\`\`bash
 npm test
-\`\`\`
 
----
+17 testes cobrindo: criação com sucesso, conflito de horário, conflito de deslocamento, validações de payload e listagem cronológica.
 
-## 📡 Endpoints
 
-### POST /api/agendamentos
+## Endpoints
 
-\`\`\`json
+POST /api/agendamentos
+
 {
   "corretorId": "c-101",
   "imovelId": "im-553",
   "inicio": "2026-06-10T14:00:00-03:00",
   "duracaoMinutos": 60
 }
-\`\`\`
 
-### GET /api/agendamentos?corretorId=c-101&data=2026-06-10
+GET /api/agendamentos?corretorId=c-101&data=2026-06-10
 
----
 
-## 🏗️ Arquitetura
+## Arquitetura
 
-- **Runtime:** Node.js + TypeScript
-- **Framework:** Express.js
-- **Datas/Fusos:** Luxon (timezone America/Sao_Paulo)
-- **Testes:** Jest + Supertest
-- **Persistência:** Em memória (conforme requisito do desafio)
+- Runtime: Node.js + TypeScript
+- Framework: Express
+- Datas: Luxon com timezone America/Sao_Paulo
+- Testes: Jest + Supertest
+- Persistência: em memória, conforme requisito
 
-### Estrutura de pastas
-
-\`\`\`
 src/
 ├── index.ts
 ├── app.ts
@@ -70,19 +55,19 @@ src/
 └── types/index.ts
 tests/
 └── agendamentos.test.ts
-\`\`\`
 
----
 
-## 🧠 Algoritmo de sugestões
+## Algoritmo de sugestões
 
-Quando há conflito, a API percorre slots de 30 em 30 minutos dentro da janela 08:00–19:00, verificando cada candidato contra todas as regras (sobreposição + buffer de deslocamento). Prioriza o mesmo turno do horário solicitado, retornando até 3 sugestões válidas.
+Quando há conflito, a API varre slots de 30 em 30 minutos a partir do horário solicitado, priorizando o mesmo turno. Só busca no turno oposto se não encontrar 3 sugestões válidas. Todas respeitam a janela 08:00–19:00 e o buffer de deslocamento.
 
----
 
-## ⚠️ Desafios de borda com datas e fusos
+## Decisões técnicas
 
-1. **Offset vs Timezone:** Entrada pode chegar com -03:00 ou -02:00 (horário de verão). Usar America/Sao_Paulo via Luxon garante conversão correta.
-2. **Limite final do dia:** Validação acontece sobre o fim calculado, não o início.
-3. **Bordas do buffer:** inicio1 < fim2 && fim1 > inicio2 — extremos iguais não são sobreposição.
-4. **Filtro por dia no GET:** Usa startOf/endOf day no timezone de Brasília.
+Luxon foi escolhido porque o JavaScript nativo não lida bem com timezones nomeados. Com America/Sao_Paulo a conversão é correta independente do offset enviado (-03:00 ou -02:00 no horário de verão).
+
+A detecção de sobreposição usa inicio1 < fim2 && fim1 > inicio2 — extremos iguais não configuram conflito, permitindo encaixe imediato entre visitas no mesmo imóvel.
+
+A validação rejeita quando o fim calculado (início + duração) ultrapassa 19:00, não o início. Isso permite 18:30 + 30min = 19:00 como válido.
+
+O filtro por dia no GET usa startOf e endOf no timezone de Brasília para evitar classificação errada ao comparar com UTC.
