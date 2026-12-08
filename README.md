@@ -1,7 +1,6 @@
 # Morada.ai - API de Agenda de Visitas Inteligente
 
 API RESTful para agendamento de visitas a imóveis, integrada à assistente virtual MIA.
-Desafio Técnico — Suporte N2.
 
 
 ## Como rodar localmente
